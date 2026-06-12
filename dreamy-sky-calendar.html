@@ -1,0 +1,2076 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>구름 위의 달력 ☁️</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --ink: #edf2f5;
+    --ink-soft: #aeb8bf;
+    --accent: #f2a35f;
+    --accent-deep: #ff784f;
+    --glass: rgba(10,13,18,0.48);
+    --glass-border: rgba(255,255,255,0.18);
+    --sky-top: #3e5163;
+    --sky-mid: #7b6b61;
+    --sky-low: #c0845b;
+    --horizon-glow: rgba(255,142,79,0.42);
+    --scene-dim: rgba(8,10,13,0.38);
+  }
+
+  html, body { height: 100%; font-family: 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; color: var(--ink); }
+
+  body {
+    background: #080a0d;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body[data-time="dawn"] {
+    --sky-top: #27354c;
+    --sky-mid: #7d5f67;
+    --sky-low: #e39b72;
+    --horizon-glow: rgba(255,154,101,0.52);
+    --scene-dim: rgba(9,12,18,0.42);
+  }
+  body[data-time="day"] {
+    --sky-top: #5d7580;
+    --sky-mid: #a38d77;
+    --sky-low: #d8a66e;
+    --horizon-glow: rgba(255,185,100,0.38);
+    --scene-dim: rgba(10,11,12,0.28);
+  }
+  body[data-time="dusk"] {
+    --sky-top: #251c2d;
+    --sky-mid: #744052;
+    --sky-low: #d16d42;
+    --horizon-glow: rgba(255,105,55,0.58);
+    --scene-dim: rgba(9,8,12,0.52);
+  }
+  body[data-time="night"] {
+    --sky-top: #070b17;
+    --sky-mid: #151a29;
+    --sky-low: #343044;
+    --horizon-glow: rgba(117,146,188,0.26);
+    --scene-dim: rgba(0,0,0,0.68);
+  }
+
+  /* ---------- 움직이는 아포칼립스 배경 ---------- */
+  .skybg {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background:
+      linear-gradient(180deg, rgba(4,7,12,0.18) 0%, rgba(4,7,12,0.08) 44%, rgba(3,4,6,0.62) 100%),
+      url('assets/layer-background-apocalypse.png') center 56% / cover no-repeat;
+    animation: cinematicDrift 54s ease-in-out infinite alternate;
+    transform-origin: 50% 58%;
+  }
+  .skybg::after {
+    content: '';
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(ellipse at 50% 48%, transparent 0 42%, rgba(0,0,0,0.22) 82%, rgba(0,0,0,0.58) 100%),
+      linear-gradient(90deg, rgba(0,0,0,0.46), transparent 21%, transparent 78%, rgba(0,0,0,0.5)),
+      linear-gradient(180deg, rgba(7,10,15,0.22), transparent 34%, rgba(0,0,0,0.5));
+  }
+  @keyframes cinematicDrift {
+    0% { filter: saturate(.98) brightness(.92); transform: scale(1.045) translate3d(-1.4%, -0.6%, 0); }
+    50% { filter: saturate(1.05) brightness(1); transform: scale(1.07) translate3d(0.8%, -1.2%, 0); }
+    100% { filter: saturate(1.02) brightness(.96); transform: scale(1.055) translate3d(1.4%, 0.6%, 0); }
+  }
+  .aurora {
+    position: fixed; inset: -20%; z-index: 0; pointer-events: none;
+    background:
+      linear-gradient(100deg, transparent 0 16%, rgba(120,102,91,0.16) 25%, transparent 38%),
+      linear-gradient(74deg, transparent 0 48%, rgba(25,24,25,0.28) 60%, transparent 78%);
+    filter: blur(24px); opacity: .28;
+    animation: smokeSway 42s ease-in-out infinite alternate;
+  }
+  @keyframes smokeSway {
+    from { transform: translate(-4%, -1%) rotate(-1deg) scale(1.02); opacity: .7; }
+    to   { transform: translate(4%, 2%) rotate(1deg) scale(1.08); opacity: 1; }
+  }
+
+  .sky { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+  .sky .sun,
+  .cloud,
+  .ruins,
+  .street,
+  .survivor {
+    display: none !important;
+  }
+
+  .sky .sun {
+    position: absolute; top: 9%; right: 13%;
+    width: 150px; height: 150px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,221,162,0.95) 0%, rgba(255,132,63,0.35) 45%, transparent 72%);
+    filter: blur(3px);
+    animation: sunPulse 11s ease-in-out infinite;
+  }
+  body[data-time="night"] .sky .sun {
+    background: radial-gradient(circle, rgba(210,224,255,0.9) 0%, rgba(120,150,210,0.2) 47%, transparent 72%);
+    box-shadow: 0 0 80px rgba(164,188,255,0.18);
+  }
+  @keyframes sunPulse { 0%,100% { transform: scale(1); opacity: .9; } 50% { transform: scale(1.12); opacity: 1; } }
+
+  .cloud {
+    position: absolute;
+    background: rgba(53,50,48,0.42);
+    border-radius: 100px;
+    filter: blur(20px);
+    opacity: .55;
+    animation: drift linear infinite;
+  }
+  .cloud::before, .cloud::after {
+    content: ''; position: absolute; background: inherit; border-radius: 50%;
+  }
+  .cloud.c1 { width: 220px; height: 60px; top: 12%; animation-duration: 75s; }
+  .cloud.c1::before { width: 90px; height: 90px; top: -40px; left: 35px; }
+  .cloud.c1::after  { width: 70px; height: 70px; top: -28px; left: 110px; }
+  .cloud.c2 { width: 300px; height: 70px; top: 34%; animation-duration: 105s; animation-delay: -40s; opacity: .6; }
+  .cloud.c2::before { width: 110px; height: 110px; top: -50px; left: 55px; }
+  .cloud.c2::after  { width: 85px; height: 85px; top: -34px; left: 160px; }
+  .cloud.c3 { width: 170px; height: 50px; top: 58%; animation-duration: 90s; animation-delay: -20s; opacity: .5; }
+  .cloud.c3::before { width: 70px; height: 70px; top: -30px; left: 28px; }
+  .cloud.c3::after  { width: 55px; height: 55px; top: -22px; left: 85px; }
+  .cloud.c4 { width: 250px; height: 64px; top: 76%; animation-duration: 120s; animation-delay: -70s; opacity: .45; }
+  .cloud.c4::before { width: 95px; height: 95px; top: -42px; left: 45px; }
+  .cloud.c4::after  { width: 75px; height: 75px; top: -30px; left: 130px; }
+  @keyframes drift {
+    from { transform: translateX(-360px); }
+    to   { transform: translateX(110vw); }
+  }
+
+  .apocalypse {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+  }
+  .apocalypse::before {
+    content: '';
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(ellipse at 50% 64%, transparent 0 18%, rgba(12,10,9,0.2) 44%, rgba(0,0,0,0.74) 100%),
+      linear-gradient(180deg, transparent 0 58%, var(--scene-dim) 100%);
+  }
+  .dust {
+    position: absolute; inset: -10% -20%;
+    background:
+      radial-gradient(circle at 20% 70%, rgba(230,196,145,0.08), transparent 18%),
+      radial-gradient(circle at 78% 62%, rgba(216,132,74,0.08), transparent 22%),
+      repeating-linear-gradient(96deg, transparent 0 36px, rgba(255,220,175,0.025) 38px 40px, transparent 44px 90px);
+    filter: blur(9px);
+    animation: dustDrift 24s linear infinite alternate;
+  }
+  @keyframes dustDrift {
+    from { transform: translate3d(-2%, 1%, 0); opacity: .65; }
+    to { transform: translate3d(4%, -1%, 0); opacity: .95; }
+  }
+  .ruins {
+    position: absolute; left: -3vw; right: -3vw; bottom: 19vh;
+    height: 43vh;
+    display: flex; align-items: flex-end; justify-content: space-between;
+    animation: ruinBreath 18s ease-in-out infinite alternate;
+  }
+  @keyframes ruinBreath {
+    from { transform: translateX(-8px); }
+    to { transform: translateX(8px); }
+  }
+  .building {
+    position: relative; width: var(--w); height: var(--h);
+    background:
+      linear-gradient(180deg, rgba(31,33,35,0.94), rgba(11,12,13,0.98)),
+      repeating-linear-gradient(90deg, transparent 0 14px, rgba(255,178,95,0.08) 15px 18px);
+    clip-path: polygon(0 var(--c1), 8% 0, 21% var(--c2), 34% 8%, 48% var(--c3), 60% 4%, 74% var(--c4), 100% 13%, 100% 100%, 0 100%);
+    box-shadow: inset 0 0 32px rgba(0,0,0,0.65), 0 0 30px rgba(0,0,0,0.35);
+  }
+  .building::before {
+    content: '';
+    position: absolute; inset: 12% 13% 16%;
+    background:
+      repeating-linear-gradient(0deg, transparent 0 19px, rgba(255,194,94,0.12) 21px 24px, transparent 25px 43px),
+      repeating-linear-gradient(90deg, transparent 0 24px, rgba(0,0,0,0.35) 25px 29px, transparent 30px 48px);
+    opacity: .82;
+  }
+  .building::after {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(92deg, rgba(255,255,255,0.04), transparent 38%, rgba(0,0,0,0.55));
+  }
+  .b1 { --w: 17vw; --h: 38vh; --c1: 11%; --c2: 24%; --c3: 6%; --c4: 18%; }
+  .b2 { --w: 12vw; --h: 29vh; --c1: 5%; --c2: 13%; --c3: 24%; --c4: 8%; }
+  .b3 { --w: 16vw; --h: 45vh; --c1: 22%; --c2: 4%; --c3: 16%; --c4: 27%; }
+  .b4 { --w: 13vw; --h: 31vh; --c1: 9%; --c2: 20%; --c3: 7%; --c4: 15%; }
+  .b5 { --w: 18vw; --h: 41vh; --c1: 17%; --c2: 3%; --c3: 21%; --c4: 11%; }
+
+  .street {
+    position: absolute; left: 50%; bottom: -8vh; width: 86vw; height: 45vh;
+    transform: translateX(-50%) perspective(760px) rotateX(58deg);
+    transform-origin: 50% 100%;
+    background:
+      linear-gradient(90deg, rgba(0,0,0,0.76), rgba(52,47,43,0.92) 45%, rgba(20,19,18,0.95)),
+      repeating-linear-gradient(90deg, transparent 0 70px, rgba(255,255,255,0.05) 72px 74px, transparent 76px 150px);
+    clip-path: polygon(39% 0, 61% 0, 100% 100%, 0 100%);
+    box-shadow: 0 -20px 80px rgba(0,0,0,0.42);
+  }
+  .street::before {
+    content: '';
+    position: absolute; left: 49%; top: 0; width: 2.5%; height: 100%;
+    background: repeating-linear-gradient(180deg, rgba(246,214,146,0.68) 0 30px, transparent 30px 72px);
+    filter: blur(.4px);
+    opacity: .58;
+  }
+  .street::after {
+    content: '';
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(circle at 43% 44%, rgba(0,0,0,0.45) 0 1.5%, transparent 2%),
+      radial-gradient(circle at 62% 63%, rgba(0,0,0,0.42) 0 1.8%, transparent 2.2%),
+      linear-gradient(180deg, rgba(255,132,60,0.05), rgba(0,0,0,0.55));
+  }
+  .survivor {
+    position: absolute; left: 50%; bottom: 18.5vh; width: 86px; height: 235px;
+    transform: translateX(-50%);
+    animation: survivorIdle 4.8s ease-in-out infinite;
+    filter: drop-shadow(0 22px 26px rgba(0,0,0,0.7));
+  }
+  @keyframes survivorIdle {
+    0%,100% { transform: translateX(-50%) translateY(0); }
+    50% { transform: translateX(-50%) translateY(-3px); }
+  }
+  .survivor .head {
+    position: absolute; left: 31px; top: 0; width: 29px; height: 32px; border-radius: 45% 45% 50% 50%;
+    background: linear-gradient(180deg, #2a1b17, #0a0909);
+  }
+  .survivor .hair {
+    position: absolute; left: 20px; top: -2px; width: 49px; height: 76px;
+    background: linear-gradient(180deg, #21120e, #050505);
+    border-radius: 44% 48% 38% 40%;
+    clip-path: polygon(16% 0, 83% 0, 96% 52%, 76% 100%, 54% 62%, 31% 100%, 6% 56%);
+  }
+  .survivor .coat {
+    position: absolute; left: 12px; top: 35px; width: 66px; height: 122px;
+    background: linear-gradient(90deg, #13161a, #26292b 48%, #090a0c);
+    clip-path: polygon(28% 0, 72% 0, 96% 100%, 56% 88%, 49% 100%, 40% 88%, 0 100%);
+    animation: coatWind 3.5s ease-in-out infinite alternate;
+  }
+  @keyframes coatWind {
+    from { clip-path: polygon(28% 0, 72% 0, 96% 100%, 56% 88%, 49% 100%, 40% 88%, 0 100%); }
+    to { clip-path: polygon(28% 0, 72% 0, 90% 100%, 58% 90%, 49% 100%, 36% 87%, 5% 100%); }
+  }
+  .survivor .arm {
+    position: absolute; top: 49px; width: 13px; height: 83px; background: #111316; border-radius: 12px;
+  }
+  .survivor .arm.left { left: 8px; transform: rotate(10deg); }
+  .survivor .arm.right { right: 5px; transform: rotate(-13deg); }
+  .survivor .leg {
+    position: absolute; top: 150px; width: 14px; height: 79px; background: #08090b; border-radius: 10px;
+  }
+  .survivor .leg.left { left: 29px; transform: rotate(4deg); }
+  .survivor .leg.right { right: 27px; transform: rotate(-5deg); }
+  .survivor .rifle {
+    position: absolute; right: 0; top: 43px; width: 5px; height: 118px;
+    background: #090909; transform: rotate(-20deg); border-radius: 4px;
+  }
+  .survivor .rifle::before {
+    content: ''; position: absolute; left: -13px; top: 18px; width: 34px; height: 6px;
+    background: #0b0b0b; border-radius: 6px;
+  }
+
+  .mote {
+    position: absolute; border-radius: 50%;
+    background: rgba(226,189,136,0.74);
+    box-shadow: 0 0 12px 4px rgba(226,135,74,0.18);
+    animation: floatUp linear infinite;
+  }
+  @keyframes floatUp {
+    from { transform: translateY(105vh) translateX(0); opacity: 0; }
+    10%  { opacity: .9; }
+    90%  { opacity: .7; }
+    to   { transform: translateY(-8vh) translateX(54px); opacity: 0; }
+  }
+
+
+  .sky .sun,
+  .cloud,
+  .ruins,
+  .street,
+  .survivor,
+  .building {
+    display: none !important;
+  }
+
+  .apocalypse {
+    display: none !important;
+  }
+
+  .cinematic-fog,
+  .light-rift {
+    position: fixed;
+    inset: -14%;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  .cinematic-fog {
+    background:
+      radial-gradient(ellipse at 30% 66%, rgba(255,173,103,0.12), transparent 34%),
+      radial-gradient(ellipse at 72% 42%, rgba(123,151,198,0.1), transparent 36%),
+      linear-gradient(105deg, transparent 0 24%, rgba(255,214,168,0.055) 42%, transparent 62%);
+    filter: blur(30px);
+    opacity: .58;
+    mix-blend-mode: screen;
+    animation: fogGlide 38s ease-in-out infinite alternate;
+  }
+
+  .light-rift {
+    background:
+      linear-gradient(102deg, transparent 0 38%, rgba(255,190,124,0.1) 47%, transparent 56%),
+      radial-gradient(ellipse at 50% 60%, rgba(255,146,81,0.12), transparent 29%);
+    opacity: .42;
+    mix-blend-mode: screen;
+    animation: lightPulse 9s ease-in-out infinite;
+  }
+
+  @keyframes fogGlide {
+    from { transform: translate3d(-3%, 1%, 0) rotate(-1deg) scale(1.02); }
+    to { transform: translate3d(4%, -2%, 0) rotate(1deg) scale(1.08); }
+  }
+
+  @keyframes lightPulse {
+    0%, 100% { opacity: .28; transform: scale(1); }
+    50% { opacity: .48; transform: scale(1.025); }
+  }
+
+  .character-stage {
+    position: fixed;
+    left: 50%;
+    bottom: clamp(6px, 2.4vh, 34px);
+    z-index: 1;
+    width: clamp(118px, 9.5vw, 180px);
+    aspect-ratio: 700 / 1200;
+    transform: translateX(-50%);
+    transform-origin: 50% 100%;
+    pointer-events: none;
+    animation: survivorBreathe 5.6s ease-in-out infinite;
+    filter: drop-shadow(0 20px 18px rgba(0,0,0,0.42));
+  }
+
+  .character-stage::before {
+    content: '';
+    position: absolute;
+    left: 22%; right: 18%; bottom: 2%;
+    height: 7%;
+    border-radius: 50%;
+    background: radial-gradient(ellipse, rgba(0,0,0,0.58), transparent 68%);
+    filter: blur(8px);
+    animation: survivorShadow 5.6s ease-in-out infinite;
+  }
+
+  .character-stage img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    transform-origin: 50% 92%;
+    animation: survivorStill 6.8s ease-in-out infinite alternate;
+  }
+
+  .character-stage::after {
+    content: '';
+    position: absolute;
+    inset: 8% -10% 4%;
+    background: url('assets/survivor-character-v2.png') center bottom / contain no-repeat;
+    opacity: 0;
+    filter: blur(2px) saturate(1.4) brightness(1.15);
+    mix-blend-mode: screen;
+    transform-origin: 56% 76%;
+    animation: none;
+  }
+
+  @keyframes survivorBreathe {
+    0%, 100% { transform: translateX(-50%) translateY(0) scale(1); }
+    50% { transform: translateX(-50%) translateY(-2px) scale(1.004); }
+  }
+
+  @keyframes survivorWind {
+    from { transform: skewX(-0.7deg) translateX(-1px); }
+    to { transform: skewX(1.1deg) translateX(2px); }
+  }
+
+  @keyframes coatGhost {
+    from { transform: translateX(-4px) skewX(-3deg) scaleX(1.01); opacity: .1; }
+    to { transform: translateX(7px) skewX(4deg) scaleX(1.035); opacity: .2; }
+  }
+
+  @keyframes survivorShadow {
+    0%, 100% { transform: scaleX(1); opacity: .58; }
+    50% { transform: scaleX(.9); opacity: .42; }
+  }
+
+  .character-stage {
+    display: none !important;
+  }
+
+  .rig-survivor {
+    position: fixed;
+    left: 50%;
+    bottom: clamp(22px, 5vh, 56px);
+    z-index: 1;
+    width: clamp(74px, 6vw, 124px);
+    height: clamp(176px, 15vw, 276px);
+    transform: translateX(-50%);
+    transform-origin: 50% 100%;
+    pointer-events: none;
+    filter: drop-shadow(0 24px 18px rgba(0,0,0,.52));
+    animation: rigBreathe 5.4s ease-in-out infinite;
+  }
+
+  .rig-survivor::before {
+    content: '';
+    position: absolute;
+    left: 12%; right: 10%; bottom: -2%;
+    height: 9%;
+    border-radius: 50%;
+    background: radial-gradient(ellipse, rgba(0,0,0,.58), transparent 70%);
+    filter: blur(7px);
+    animation: rigShadow 5.4s ease-in-out infinite;
+  }
+
+  .rig-survivor .coat-core {
+    position: absolute;
+    left: 28%; top: 27%;
+    width: 44%; height: 46%;
+    border-radius: 42% 42% 18% 18%;
+    background: linear-gradient(90deg, #11161d, #27303a 46%, #090c12);
+    clip-path: polygon(25% 0, 75% 0, 94% 100%, 57% 86%, 50% 100%, 42% 86%, 6% 100%);
+    transform-origin: 50% 8%;
+    animation: coatSway 4.8s ease-in-out infinite alternate;
+  }
+
+  .rig-survivor .coat-tail {
+    position: absolute;
+    left: 20%; top: 52%;
+    width: 62%; height: 33%;
+    background: linear-gradient(90deg, rgba(10,13,18,.95), rgba(38,45,54,.92), rgba(5,6,9,.98));
+    clip-path: polygon(17% 0, 82% 0, 100% 100%, 61% 78%, 50% 100%, 37% 78%, 0 100%);
+    transform-origin: 48% 0;
+    animation: coatTailWind 2.8s ease-in-out infinite alternate;
+  }
+
+  .rig-survivor .head {
+    position: absolute;
+    left: 39%; top: 9%;
+    width: 22%; height: 12%;
+    border-radius: 50% 50% 44% 44%;
+    background: linear-gradient(180deg, #21160f, #07080a);
+  }
+
+  .rig-survivor .hair {
+    position: absolute;
+    left: 29%; top: 7%;
+    width: 51%; height: 27%;
+    border-radius: 48% 48% 40% 42%;
+    background: linear-gradient(115deg, #07080b 20%, #20130f 58%, #4d2a18 100%);
+    clip-path: polygon(21% 0, 68% 2%, 100% 34%, 86% 58%, 100% 72%, 69% 65%, 50% 100%, 31% 62%, 5% 78%, 21% 48%, 0 30%);
+    transform-origin: 44% 18%;
+    animation: hairWind 2.4s ease-in-out infinite alternate;
+  }
+
+  .rig-survivor .scarf {
+    position: absolute;
+    left: 52%; top: 26%;
+    width: 57%; height: 7%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, rgba(88,47,37,.9), rgba(197,105,69,.72), transparent);
+    transform-origin: 0 50%;
+    animation: scarfWind 2.15s ease-in-out infinite alternate;
+  }
+
+  .rig-survivor .arm,
+  .rig-survivor .leg {
+    position: absolute;
+    background: linear-gradient(180deg, #12171d, #05070a);
+    border-radius: 999px;
+  }
+
+  .rig-survivor .arm { top: 31%; width: 9%; height: 33%; transform-origin: 50% 0; }
+  .rig-survivor .arm.left { left: 21%; transform: rotate(8deg); animation: armIdleL 5.4s ease-in-out infinite; }
+  .rig-survivor .arm.right { right: 20%; transform: rotate(-8deg); animation: armIdleR 5.4s ease-in-out infinite; }
+  .rig-survivor .leg { top: 72%; width: 10%; height: 28%; }
+  .rig-survivor .leg.left { left: 38%; transform: rotate(2deg); }
+  .rig-survivor .leg.right { right: 37%; transform: rotate(-2deg); }
+
+  .rig-survivor .rim {
+    position: absolute;
+    inset: 7% 11% 0;
+    border-right: 2px solid rgba(255,172,90,.55);
+    border-top: 1px solid rgba(255,203,137,.35);
+    border-radius: 48% 44% 20% 20%;
+    opacity: .8;
+    mix-blend-mode: screen;
+  }
+
+  @keyframes rigBreathe {
+    0%, 100% { transform: translateX(-50%) translateY(0) scale(1); }
+    50% { transform: translateX(-50%) translateY(-3px) scale(1.006); }
+  }
+
+  @keyframes rigShadow {
+    0%, 100% { transform: scaleX(1); opacity: .52; }
+    50% { transform: scaleX(.92); opacity: .38; }
+  }
+
+  @keyframes coatSway {
+    from { transform: skewX(-1deg); }
+    to { transform: skewX(1.3deg); }
+  }
+
+  @keyframes coatTailWind {
+    from { transform: translateX(-3px) skewX(-5deg); }
+    to { transform: translateX(7px) skewX(7deg); }
+  }
+
+  @keyframes hairWind {
+    from { transform: rotate(-2deg) translateX(-2px); }
+    to { transform: rotate(4deg) translateX(5px); }
+  }
+
+  @keyframes scarfWind {
+    from { transform: rotate(-7deg) scaleX(.92); opacity: .62; }
+    to { transform: rotate(10deg) scaleX(1.12); opacity: .86; }
+  }
+
+  @keyframes armIdleL {
+    0%, 100% { transform: rotate(8deg); }
+    50% { transform: rotate(5deg); }
+  }
+
+  @keyframes armIdleR {
+    0%, 100% { transform: rotate(-8deg); }
+    50% { transform: rotate(-5deg); }
+  }
+  /* ---------- 레이아웃 ---------- */
+  .wrap { position: relative; z-index: 2; max-width: 1100px; margin: 0 auto; padding: 28px 20px 60px; }
+
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 14px; margin-bottom: 26px;
+  }
+  h1 {
+    font-size: 1.7rem; font-weight: 700; letter-spacing: -0.5px;
+    text-shadow: 0 2px 16px rgba(0,0,0,0.75);
+  }
+  h1 small { display: block; font-size: .85rem; font-weight: 400; color: var(--ink-soft); margin-top: 4px; }
+
+  .bgm-btn {
+    display: flex; align-items: center; gap: 10px;
+    padding: 11px 20px; border: 1px solid var(--glass-border); border-radius: 999px;
+    background: var(--glass); backdrop-filter: blur(12px);
+    color: var(--ink); font-size: .92rem; cursor: pointer;
+    box-shadow: 0 8px 24px rgba(120,150,200,0.18);
+    transition: transform .25s, box-shadow .25s;
+  }
+  .bgm-btn:hover { transform: translateY(-2px); box-shadow: 0 12px 30px rgba(120,150,200,0.28); }
+  .bgm-btn .eq { display: flex; gap: 3px; align-items: flex-end; height: 14px; }
+  .bgm-btn .eq span { width: 3px; background: var(--accent-deep); border-radius: 2px; height: 4px; }
+  .bgm-btn.playing .eq span { animation: eq 1s ease-in-out infinite; }
+  .bgm-btn.playing .eq span:nth-child(2) { animation-delay: .2s; }
+  .bgm-btn.playing .eq span:nth-child(3) { animation-delay: .4s; }
+  @keyframes eq { 0%,100% { height: 4px; } 50% { height: 14px; } }
+
+  .layout { display: grid; grid-template-columns: 1.4fr 1fr; gap: 22px; align-items: start; }
+  @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--glass);
+    border: 1px solid var(--glass-border);
+    border-radius: 24px;
+    backdrop-filter: blur(6px);
+    box-shadow: 0 16px 44px rgba(0,0,0,0.28);
+    padding: 22px;
+  }
+
+  /* ---------- 캘린더 ---------- */
+  .cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .cal-head h2 { font-size: 1.2rem; }
+  .nav-btn {
+    width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--glass-border);
+    background: rgba(255,255,255,0.6); color: var(--ink); font-size: 1rem; cursor: pointer;
+    transition: background .2s, transform .2s;
+  }
+  .nav-btn:hover { background: #fff; transform: scale(1.08); }
+
+  .weekdays, .grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr)); /* 내용물과 무관하게 항상 7등분 강제 */
+    gap: 6px;
+  }
+  /* 외부 프로그램(확장 등)이 끼워 넣는 엉뚱한 요소가 그리드를 망가뜨리지 않도록 차단 */
+  .grid > :not(.day) { display: none !important; }
+  .weekdays div { text-align: center; font-size: .78rem; color: var(--ink-soft); padding: 6px 0; }
+  .weekdays div:first-child { color: #e08a9b; }
+  .weekdays div:last-child { color: #6ea8e8; }
+
+  .day {
+    height: 76px; min-width: 0; overflow: hidden; /* 고정 크기로 줄 높이 균일화 */
+    border-radius: 14px; padding: 7px 8px;
+    background: rgba(20,25,30,0.56);
+    border: 1px solid transparent;
+    cursor: pointer; position: relative;
+    transition: background .2s, transform .15s, border-color .2s;
+    font-size: .85rem;
+  }
+  .day:hover { background: rgba(47,55,62,0.74); transform: translateY(-2px); }
+  .day.blank { background: transparent; cursor: default; }
+  .day.blank:hover { transform: none; }
+  .day.today { border-color: var(--accent); background: rgba(80,60,44,0.78); }
+  .day.today .num { color: var(--accent-deep); font-weight: 700; }
+  .day.selected { border-color: var(--accent-deep); background: rgba(93,62,45,0.86); box-shadow: 0 6px 18px rgba(255,120,79,0.2); }
+  .day .num { color: var(--ink); }
+  .day.sun .num { color: #e08a9b; }
+  .day.sat .num { color: #6ea8e8; }
+
+  .marks { display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+  .clip { font-size: .68rem; }
+
+  /* ---------- 날짜 패널 ---------- */
+  .panel h3 { font-size: 1.05rem; margin-bottom: 4px; }
+  .panel .sub { font-size: .8rem; color: var(--ink-soft); margin-bottom: 16px; }
+
+  .section-label { font-size: .82rem; color: var(--ink-soft); margin: 18px 0 8px; display: flex; align-items: center; gap: 6px; }
+
+  .event-item {
+    display: flex; align-items: flex-start; gap: 10px;
+    background: rgba(255,255,255,0.6); border-radius: 14px;
+    padding: 10px 12px; margin-bottom: 8px;
+  }
+  .event-item .time { font-size: .78rem; color: var(--accent-deep); font-weight: 600; white-space: nowrap; padding-top: 2px; }
+  .event-item .body { flex: 1; }
+  .event-item .title { font-size: .9rem; font-weight: 600; }
+  .event-item .memo { font-size: .8rem; color: var(--ink-soft); margin-top: 2px; white-space: pre-wrap; }
+  .x-btn {
+    border: none; background: none; color: #c4a4b0; cursor: pointer; font-size: .9rem;
+    padding: 2px 6px; border-radius: 8px; transition: background .2s;
+  }
+  .x-btn:hover { background: rgba(224,138,155,0.15); color: #e08a9b; }
+
+  .empty { font-size: .82rem; color: var(--ink-soft); padding: 10px 4px; }
+
+  form.add-event { display: grid; gap: 8px; margin-top: 10px; }
+  form.add-event .row { display: flex; gap: 8px; }
+  input, textarea {
+    width: 100%; border: 1px solid rgba(255,255,255,0.9); border-radius: 12px;
+    background: rgba(18,22,27,0.72); padding: 10px 12px;
+    font-size: .88rem; color: var(--ink); font-family: inherit; outline: none;
+    transition: border-color .2s, background .2s;
+  }
+  input::placeholder, textarea::placeholder { color: rgba(237,242,245,0.48); }
+  input:focus, textarea:focus { border-color: var(--accent); background: rgba(28,34,40,0.92); }
+  input[type="time"] { width: 130px; }
+  textarea { resize: vertical; min-height: 54px; }
+
+  .primary-btn {
+    border: none; border-radius: 12px; padding: 11px;
+    background: linear-gradient(135deg, #7db6ee, #9a8fe0);
+    color: #fff; font-size: .9rem; font-weight: 600; cursor: pointer;
+    box-shadow: 0 8px 20px rgba(125,160,225,0.4);
+    transition: transform .2s, box-shadow .2s;
+  }
+  .primary-btn:hover { transform: translateY(-2px); box-shadow: 0 12px 26px rgba(125,160,225,0.55); }
+
+  /* ---------- 업로드 ---------- */
+  .dropzone {
+    border: 2px dashed rgba(125,160,225,0.6); border-radius: 16px;
+    padding: 22px 14px; text-align: center; font-size: .84rem; color: var(--ink-soft);
+    background: rgba(18,22,27,0.42); cursor: pointer;
+    transition: background .2s, border-color .2s;
+  }
+  .dropzone:hover, .dropzone.over { background: rgba(42,50,58,0.72); border-color: var(--accent-deep); }
+  .dropzone .big { font-size: 1.6rem; display: block; margin-bottom: 6px; }
+
+  .file-item {
+    display: flex; align-items: center; gap: 10px;
+    background: rgba(18,22,27,0.58); border-radius: 14px;
+    padding: 9px 12px; margin-bottom: 8px;
+  }
+  .file-item .thumb {
+    width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0;
+    background: rgba(125,160,225,0.18);
+    display: flex; align-items: center; justify-content: center; font-size: 1.1rem;
+    overflow: hidden;
+  }
+  .file-item .thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .file-item .meta { flex: 1; min-width: 0; }
+  .file-item .name { font-size: .85rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file-item .size { font-size: .74rem; color: var(--ink-soft); }
+  .dl-btn {
+    border: 1px solid rgba(125,160,225,0.5); background: rgba(255,255,255,0.6);
+    color: var(--accent-deep); border-radius: 10px; padding: 5px 10px;
+    font-size: .78rem; cursor: pointer; transition: background .2s;
+  }
+  .dl-btn:hover { background: rgba(255,255,255,0.16); }
+
+  .hint { font-size: .74rem; color: var(--ink-soft); margin-top: 14px; line-height: 1.5; }
+
+  .toast {
+    position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: rgba(61,74,107,0.9); color: #fff; padding: 11px 22px;
+    border-radius: 999px; font-size: .85rem; opacity: 0; pointer-events: none;
+    transition: opacity .3s, transform .3s; z-index: 50;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  .rig-survivor,
+  .character-stage {
+    display: none !important;
+  }
+
+  .rig-survivor {
+    display: none !important;
+  }
+
+  .character-stage.layered-survivor {
+    display: block !important;
+    position: fixed;
+    left: 50%;
+    bottom: clamp(-10px, 1.8vh, 26px);
+    z-index: 1;
+    width: clamp(120px, 9.2vw, 178px);
+    aspect-ratio: 700 / 1200;
+    transform: translateX(-50%);
+    transform-origin: 50% 100%;
+    pointer-events: none;
+    animation: premiumCharBreathe 6.8s ease-in-out infinite;
+    filter: drop-shadow(0 22px 18px rgba(0,0,0,.42));
+  }
+
+  .character-stage.layered-survivor::before {
+    content: '';
+    position: absolute;
+    left: 24%; right: 18%; bottom: 3%;
+    height: 6%;
+    border-radius: 50%;
+    background: radial-gradient(ellipse, rgba(0,0,0,.5), transparent 70%);
+    filter: blur(8px);
+    animation: premiumCharShadow 6.8s ease-in-out infinite;
+  }
+
+  .character-stage.layered-survivor img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    transform-origin: 50% 90%;
+    will-change: transform;
+  }
+
+  .character-stage.layered-survivor .char-base {
+    opacity: .92;
+    filter: saturate(.92) brightness(.82) contrast(1.06);
+  }
+
+  .character-stage.layered-survivor .char-hair {
+    clip-path: inset(4% 0 58% 0);
+    opacity: .72;
+    transform-origin: 57% 16%;
+    filter: saturate(1.02) brightness(.95);
+    animation: premiumHairWind 3.8s ease-in-out infinite alternate;
+  }
+
+  .character-stage.layered-survivor .char-coat {
+    clip-path: inset(43% 0 0 0);
+    opacity: .68;
+    transform-origin: 48% 52%;
+    filter: saturate(.96) brightness(.86);
+    animation: premiumCoatWind 4.6s ease-in-out infinite alternate;
+  }
+
+  @keyframes premiumCharBreathe {
+    0%, 100% { transform: translateX(-50%) translateY(0) scale(1); }
+    50% { transform: translateX(-50%) translateY(-2px) scale(1.003); }
+  }
+
+  @keyframes premiumCharShadow {
+    0%, 100% { transform: scaleX(1); opacity: .48; }
+    50% { transform: scaleX(.94); opacity: .38; }
+  }
+
+  @keyframes premiumHairWind {
+    from { transform: translateX(-1px) skewX(-.8deg) rotate(-.4deg); }
+    to { transform: translateX(3px) skewX(1.4deg) rotate(.7deg); }
+  }
+
+  @keyframes premiumCoatWind {
+    from { transform: translateX(-1px) skewX(-.9deg); }
+    to { transform: translateX(4px) skewX(1.6deg); }
+  }
+
+  .character-stage.layered-survivor {
+    display: block !important;
+    width: clamp(190px, 16vw, 340px) !important;
+    bottom: clamp(-22px, 1vh, 18px) !important;
+    z-index: 1;
+    opacity: .94;
+    filter:
+      drop-shadow(0 30px 24px rgba(0,0,0,.54))
+      saturate(.78)
+      brightness(.76)
+      contrast(.98)
+      hue-rotate(-4deg) !important;
+  }
+
+  .character-stage.layered-survivor .char-base {
+    animation: none !important;
+    opacity: .96 !important;
+    filter: none !important;
+  }
+
+  .character-stage.layered-survivor .char-hair {
+    clip-path: inset(5% 0 55% 0) !important;
+    opacity: .52 !important;
+    transform-origin: 58% 17% !important;
+    filter: brightness(.9) saturate(.82) !important;
+    animation: premiumHairWind 4.8s ease-in-out infinite alternate !important;
+  }
+
+  .character-stage.layered-survivor .char-coat {
+    clip-path: inset(39% 0 0 0) !important;
+    opacity: .48 !important;
+    transform-origin: 48% 51% !important;
+    filter: brightness(.86) saturate(.78) !important;
+    animation: premiumCoatWind 5.8s ease-in-out infinite alternate !important;
+  }
+
+  .character-stage.layered-survivor::after {
+    content: '' !important;
+    position: absolute !important;
+    inset: 0 !important;
+    background:
+      linear-gradient(180deg, rgba(35,47,70,.16), transparent 30%),
+      radial-gradient(ellipse at 50% 76%, transparent 0 36%, rgba(0,0,0,.28) 74%);
+    mix-blend-mode: multiply;
+    opacity: .72 !important;
+    pointer-events: none;
+    animation: none !important;
+  }
+
+  @keyframes premiumCharBreathe {
+    0%, 100% { transform: translateX(-50%) translateY(0) scale(1); }
+    50% { transform: translateX(-50%) translateY(-3px) scale(1.004); }
+  }
+
+  @keyframes premiumHairWind {
+    from { transform: translateX(-1px) skewX(-.45deg) rotate(-.25deg); }
+    to { transform: translateX(4px) skewX(.9deg) rotate(.45deg); }
+  }
+
+  @keyframes premiumCoatWind {
+    from { transform: translateX(-2px) skewX(-.45deg); }
+    to { transform: translateX(5px) skewX(.9deg); }
+  }
+
+  @media (max-width: 760px) {
+    .character-stage.layered-survivor {
+      width: clamp(180px, 46vw, 250px) !important;
+      bottom: -18px !important;
+      opacity: .84;
+    }
+  }
+
+  .character-stage.layered-survivor {
+    width: clamp(250px, 23vw, 460px) !important;
+    bottom: clamp(-54px, -3vh, -18px) !important;
+    opacity: .96 !important;
+    filter:
+      drop-shadow(0 36px 30px rgba(0,0,0,.58))
+      saturate(.84)
+      brightness(.84)
+      contrast(.96)
+      hue-rotate(-6deg) !important;
+  }
+
+  .character-stage.layered-survivor .char-base {
+    opacity: .98 !important;
+  }
+
+  .character-stage.layered-survivor .char-hair {
+    opacity: .42 !important;
+    animation-duration: 5.6s !important;
+  }
+
+  .character-stage.layered-survivor .char-coat {
+    opacity: .38 !important;
+    animation-duration: 6.4s !important;
+  }
+
+  .character-stage.layered-survivor::before {
+    left: 25% !important;
+    right: 19% !important;
+    bottom: 4% !important;
+    height: 5.4% !important;
+    background: radial-gradient(ellipse, rgba(0,0,0,.62), transparent 72%) !important;
+  }
+
+  .character-stage.layered-survivor::after {
+    background:
+      linear-gradient(180deg, rgba(29,43,68,.08), transparent 28%),
+      radial-gradient(ellipse at 50% 74%, transparent 0 48%, rgba(0,0,0,.2) 84%) !important;
+    opacity: .45 !important;
+  }
+
+  @media (max-width: 760px) {
+    .character-stage.layered-survivor {
+      width: clamp(250px, 72vw, 340px) !important;
+      bottom: -54px !important;
+      opacity: .94 !important;
+      left: 50% !important;
+    }
+  }
+
+  .card {
+    background: rgba(10,13,18,0.42) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .panel.card {
+    background: rgba(10,13,18,0.52) !important;
+  }
+
+  .rig-survivor,
+  .character-stage {
+    display: none !important;
+  }
+
+  .sprite-survivor {
+    position: fixed;
+    left: 50%;
+    bottom: clamp(-74px, -5vh, -26px);
+    z-index: 1;
+    width: clamp(300px, 25vw, 520px);
+    aspect-ratio: 997 / 1577;
+    transform: translateX(-50%);
+    transform-origin: 50% 100%;
+    pointer-events: none;
+    animation: spriteBodyBreathe 7.2s ease-in-out infinite;
+    filter: saturate(.84) brightness(.82) contrast(.98) hue-rotate(-5deg);
+  }
+
+  .sprite-survivor img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+    will-change: transform, opacity;
+  }
+
+  .sprite-shadow {
+    opacity: .72;
+    animation: spriteShadowPulse 7.2s ease-in-out infinite;
+  }
+
+  .sprite-body {
+    opacity: .96;
+  }
+
+  .sprite-hair {
+    transform-origin: 39% 18%;
+    animation: spriteHairWind 4.9s ease-in-out infinite alternate;
+  }
+
+  .sprite-coat {
+    transform-origin: 58% 63%;
+    animation: spriteCoatWind 6.1s ease-in-out infinite alternate;
+  }
+
+  @keyframes spriteBodyBreathe {
+    0%, 100% { transform: translateX(-50%) translateY(0) scale(1); }
+    50% { transform: translateX(-50%) translateY(-4px) scale(1.004); }
+  }
+
+  @keyframes spriteHairWind {
+    from { transform: translateX(-2px) rotate(-.35deg) skewX(-.45deg); }
+    to { transform: translateX(7px) rotate(.7deg) skewX(.9deg); }
+  }
+
+  @keyframes spriteCoatWind {
+    from { transform: translateX(-3px) skewX(-.45deg) rotate(-.12deg); }
+    to { transform: translateX(9px) skewX(.85deg) rotate(.18deg); }
+  }
+
+  @keyframes spriteShadowPulse {
+    0%, 100% { transform: scaleX(1); opacity: .62; }
+    50% { transform: scaleX(.92); opacity: .44; }
+  }
+
+  @media (max-width: 760px) {
+    .sprite-survivor {
+      width: clamp(300px, 88vw, 430px);
+      bottom: -84px;
+    }
+  }
+
+  .character-stage,
+  .character-stage.layered-survivor,
+  .rig-survivor {
+    display: none !important;
+    visibility: hidden !important;
+  }
+
+  .sprite-survivor {
+    visibility: visible !important;
+  }
+
+  :root {
+    --parallax-bg-x: 0px;
+    --parallax-bg-y: 0px;
+    --parallax-aurora-x: 0px;
+    --parallax-aurora-y: 0px;
+    --parallax-fog-x: 0px;
+    --parallax-fog-y: 0px;
+    --parallax-light-x: 0px;
+    --parallax-light-y: 0px;
+    --parallax-sprite-x: 0px;
+    --parallax-sprite-y: 0px;
+    --parallax-body-x: 0px;
+    --parallax-body-y: 0px;
+    --parallax-hair-x: 0px;
+    --parallax-hair-y: 0px;
+    --parallax-coat-x: 0px;
+    --parallax-coat-y: 0px;
+    --parallax-shadow-x: 0px;
+    --parallax-shadow-y: 0px;
+  }
+
+  .skybg {
+    translate: var(--parallax-bg-x) var(--parallax-bg-y);
+  }
+
+  .aurora {
+    translate: var(--parallax-aurora-x) var(--parallax-aurora-y);
+  }
+
+  .cinematic-fog {
+    translate: var(--parallax-fog-x) var(--parallax-fog-y);
+  }
+
+  .light-rift {
+    translate: var(--parallax-light-x) var(--parallax-light-y);
+  }
+
+  .sprite-survivor {
+    translate: var(--parallax-sprite-x) var(--parallax-sprite-y);
+  }
+
+  .sprite-body {
+    translate: var(--parallax-body-x) var(--parallax-body-y);
+  }
+
+  .sprite-hair {
+    translate: var(--parallax-hair-x) var(--parallax-hair-y);
+  }
+
+  .sprite-coat {
+    translate: var(--parallax-coat-x) var(--parallax-coat-y);
+  }
+
+  .sprite-shadow {
+    translate: var(--parallax-shadow-x) var(--parallax-shadow-y);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .skybg,
+    .aurora,
+    .cinematic-fog,
+    .light-rift,
+    .sprite-survivor,
+    .sprite-survivor img {
+      translate: 0 0 !important;
+    }
+  }
+
+  .sprite-survivor,
+  .character-stage,
+  .character-stage.layered-survivor,
+  .rig-survivor {
+    display: none !important;
+    visibility: hidden !important;
+  }
+
+  .lol-survivor {
+    position: fixed;
+    left: 50%;
+    bottom: clamp(-178px, -10vh, -72px);
+    z-index: 1;
+    display: block !important;
+    visibility: visible !important;
+    width: clamp(455px, 39vw, 745px);
+    aspect-ratio: 997 / 1577;
+    translate: var(--lol-root-x, 0px) var(--lol-root-y, 0px);
+    transform: translateX(-50%);
+    transform-origin: 50% 88%;
+    pointer-events: none;
+    animation: survivorBreath 5.8s cubic-bezier(.42, 0, .2, 1) infinite;
+    filter: saturate(.9) brightness(.84) contrast(1.06) hue-rotate(-5deg) drop-shadow(0 38px 50px rgba(0,0,0,.58));
+  }
+
+  .lol-survivor img {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+    will-change: transform, translate, opacity;
+    image-rendering: auto;
+    backface-visibility: hidden;
+    transform: translateZ(0);
+  }
+
+  .lol-shadow { translate: var(--lol-shadow-x, 0px) var(--lol-shadow-y, 0px); animation: survivorShadowBreath 5.8s cubic-bezier(.42, 0, .2, 1) infinite; opacity: .66; }
+  .lol-leg-left,
+  .lol-leg-right,
+  .lol-boot-left,
+  .lol-boot-right,
+  .lol-coat,
+  .lol-arm-left,
+  .lol-arm-right,
+  .lol-hand-left,
+  .lol-hand-right,
+  .lol-head {
+    display: none !important;
+    visibility: hidden !important;
+  }
+  .lol-leg-left { translate: var(--lol-leg-l-x, 0px) var(--lol-leg-l-y, 0px); animation: survivorGroundedL 5.8s cubic-bezier(.42, 0, .2, 1) infinite; }
+  .lol-leg-right { translate: var(--lol-leg-r-x, 0px) var(--lol-leg-r-y, 0px); animation: survivorGroundedR 5.8s cubic-bezier(.42, 0, .2, 1) infinite; }
+  .lol-boot-left { translate: var(--lol-boot-l-x, 0px) var(--lol-boot-l-y, 0px); }
+  .lol-boot-right { translate: var(--lol-boot-r-x, 0px) var(--lol-boot-r-y, 0px); }
+  .lol-body { translate: var(--lol-body-x, 0px) var(--lol-body-y, 0px); opacity: 1; transform-origin: 51% 50%; animation: survivorChest 5.8s cubic-bezier(.42, 0, .2, 1) infinite; }
+  .lol-coat { translate: var(--lol-coat-x, 0px) var(--lol-coat-y, 0px); opacity: .97; transform-origin: 52% 45%; animation: survivorCoatBreath 5.8s cubic-bezier(.42, 0, .2, 1) infinite; }
+  .lol-arm-left { translate: var(--lol-arm-l-x, 0px) var(--lol-arm-l-y, 0px); transform-origin: 32% 42%; animation: survivorArmLeftBreath 5.8s cubic-bezier(.42, 0, .2, 1) infinite; }
+  .lol-arm-right { translate: var(--lol-arm-r-x, 0px) var(--lol-arm-r-y, 0px); transform-origin: 70% 41%; animation: survivorArmRightBreath 5.8s cubic-bezier(.42, 0, .2, 1) infinite; }
+  .lol-hand-left { translate: var(--lol-hand-l-x, 0px) var(--lol-hand-l-y, 0px); animation: survivorHandDrift 5.8s cubic-bezier(.42, 0, .2, 1) infinite; }
+  .lol-hand-right { translate: var(--lol-hand-r-x, 0px) var(--lol-hand-r-y, 0px); animation: survivorHandDrift 5.8s cubic-bezier(.42, 0, .2, 1) infinite reverse; }
+  .lol-head { translate: var(--lol-head-x, 0px) var(--lol-head-y, 0px); transform-origin: 49% 23%; animation: survivorHeadBreath 5.8s cubic-bezier(.42, 0, .2, 1) infinite; }
+  .lol-coat-tail { translate: var(--lol-tail-x, 0px) var(--lol-tail-y, 0px); transform-origin: 65% 66%; opacity: .72; animation: survivorTailLive 8.2s ease-in-out infinite alternate; }
+  .lol-hair { translate: var(--lol-hair-x, 0px) var(--lol-hair-y, 0px); transform-origin: 39% 20%; opacity: .74; animation: survivorHairLive 6.9s ease-in-out infinite alternate; }
+
+  @keyframes survivorBreath {
+    0%, 100% { transform: translateX(-50%) translateY(0) scale(1); }
+    38% { transform: translateX(-50%) translateY(-11px) scale(1.017); }
+    54% { transform: translateX(-50%) translateY(-9px) scale(1.013); }
+    76% { transform: translateX(-50%) translateY(3px) scale(.997); }
+  }
+
+  @keyframes survivorShadowBreath {
+    0%, 100% { transform: scaleX(1.04) scaleY(1); opacity: .62; }
+    42% { transform: scaleX(.86) scaleY(.82); opacity: .34; }
+    76% { transform: scaleX(1.12) scaleY(1.05); opacity: .7; }
+  }
+
+  @keyframes survivorChest {
+    0%, 100% { transform: translateY(0) scaleX(1) scaleY(1); }
+    42% { transform: translateY(-2.2px) scaleX(1.008) scaleY(1.014); }
+    76% { transform: translateY(1.1px) scaleX(.997) scaleY(.996); }
+  }
+
+  @keyframes survivorCoatBreath {
+    0%, 100% { transform: translateY(0) scaleX(1) scaleY(1); }
+    42% { transform: translateY(-3.4px) scaleX(1.01) scaleY(1.015); }
+    76% { transform: translateY(1.4px) scaleX(.998) scaleY(.997); }
+  }
+
+  @keyframes survivorHeadBreath {
+    0%, 100% { transform: translateY(0) rotate(0deg); }
+    42% { transform: translateY(-4.2px) rotate(.18deg); }
+    76% { transform: translateY(1.2px) rotate(-.08deg); }
+  }
+
+  @keyframes survivorGroundedL {
+    0%, 100% { transform: translateY(0); }
+    42% { transform: translateY(-1.1px); }
+    76% { transform: translateY(.6px); }
+  }
+
+  @keyframes survivorGroundedR {
+    0%, 100% { transform: translateY(0); }
+    42% { transform: translateY(-.8px); }
+    76% { transform: translateY(.45px); }
+  }
+
+  @keyframes survivorArmLeftBreath {
+    0%, 100% { transform: translateY(0) rotate(0deg); }
+    42% { transform: translateY(-3px) rotate(-.38deg); }
+    76% { transform: translateY(.8px) rotate(.1deg); }
+  }
+
+  @keyframes survivorArmRightBreath {
+    0%, 100% { transform: translateY(0) rotate(0deg); }
+    42% { transform: translateY(-3.2px) rotate(.34deg); }
+    76% { transform: translateY(.8px) rotate(-.08deg); }
+  }
+
+  @keyframes survivorHandDrift {
+    0%, 100% { transform: translateY(0); }
+    42% { transform: translateY(-3.6px); }
+    76% { transform: translateY(1px); }
+  }
+
+  @keyframes survivorHairLive {
+    0% { transform: translateX(-3px) translateY(.5px) rotate(-.22deg) skewX(-.12deg); }
+    45% { transform: translateX(4px) translateY(-1.6px) rotate(.2deg) skewX(.16deg); }
+    100% { transform: translateX(8px) translateY(-2.8px) rotate(.38deg) skewX(.32deg); }
+  }
+
+  @keyframes survivorTailLive {
+    0% { transform: translateX(-4px) translateY(1.5px) rotate(-.18deg) skewX(-.22deg); }
+    48% { transform: translateX(6px) translateY(-2px) rotate(.24deg) skewX(.28deg); }
+    100% { transform: translateX(12px) translateY(-3.8px) rotate(.46deg) skewX(.45deg); }
+  }
+
+  .skybg {
+    animation: liveSkyDrift 30s ease-in-out infinite alternate !important;
+    transform-origin: 50% 58%;
+  }
+
+  .aurora {
+    animation: liveAuroraRoll 18s ease-in-out infinite alternate !important;
+  }
+
+  .cinematic-fog {
+    animation: liveFogBreath 20s ease-in-out infinite alternate !important;
+  }
+
+  .light-rift {
+    animation: liveLightPulse 6.2s ease-in-out infinite !important;
+  }
+
+  @keyframes liveSkyDrift {
+    0% { filter: saturate(.96) brightness(.88); transform: scale(1.07) translate3d(-2.6%, -1.1%, 0); }
+    42% { filter: saturate(1.08) brightness(1.02); transform: scale(1.115) translate3d(.8%, -2.4%, 0); }
+    100% { filter: saturate(1.02) brightness(.93); transform: scale(1.095) translate3d(2.7%, 1.1%, 0); }
+  }
+
+  @keyframes liveAuroraRoll {
+    0% { transform: translate3d(-7%, -3%, 0) rotate(-2.4deg) scale(1.03); opacity: .26; }
+    100% { transform: translate3d(8%, 4%, 0) rotate(2.2deg) scale(1.14); opacity: .52; }
+  }
+
+  @keyframes liveFogBreath {
+    0% { transform: translate3d(-8%, 3%, 0) rotate(-1.8deg) scale(1.04); opacity: .42; }
+    42% { transform: translate3d(2%, -2%, 0) rotate(.7deg) scale(1.14); opacity: .68; }
+    100% { transform: translate3d(9%, -4%, 0) rotate(1.8deg) scale(1.2); opacity: .58; }
+  }
+
+  @keyframes liveLightPulse {
+    0%, 100% { opacity: .24; transform: scale(.98) translate3d(-1.5%, .8%, 0); }
+    45% { opacity: .64; transform: scale(1.08) translate3d(1.8%, -1.2%, 0); }
+    68% { opacity: .38; transform: scale(1.03) translate3d(.6%, -.2%, 0); }
+  }
+
+  @media (max-width: 760px) {
+    .lol-survivor {
+      width: clamp(420px, 96vw, 560px);
+      bottom: -150px;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="skybg"></div>
+<div class="aurora"></div>
+<div class="cinematic-fog"></div>
+<div class="light-rift"></div>
+<div class="lol-survivor" aria-hidden="true">
+  <img class="lol-shadow" src="assets/splash-survivor-shadow.png" alt="">
+  <img class="lol-leg-left" src="assets/splash-survivor-leg-left.png" alt="">
+  <img class="lol-leg-right" src="assets/splash-survivor-leg-right.png" alt="">
+  <img class="lol-boot-left" src="assets/splash-survivor-boot-left.png" alt="">
+  <img class="lol-boot-right" src="assets/splash-survivor-boot-right.png" alt="">
+  <img class="lol-body" src="assets/layer-survivor-full.png" alt="">
+  <img class="lol-coat" src="assets/splash-survivor-coat.png" alt="">
+  <img class="lol-arm-left" src="assets/splash-survivor-arm-left.png" alt="">
+  <img class="lol-arm-right" src="assets/splash-survivor-arm-right.png" alt="">
+  <img class="lol-hand-left" src="assets/splash-survivor-hand-left.png" alt="">
+  <img class="lol-hand-right" src="assets/splash-survivor-hand-right.png" alt="">
+  <img class="lol-head" src="assets/splash-survivor-head.png" alt="">
+  <img class="lol-coat-tail" src="assets/splash-survivor-coat-tail.png" alt="">
+  <img class="lol-hair" src="assets/splash-survivor-hair.png" alt="">
+</div>
+<div class="sprite-survivor" aria-hidden="true">
+  <img class="sprite-shadow" src="assets/layer-survivor-shadow.png" alt="">
+  <img class="sprite-body" src="assets/layer-survivor-body.png" alt="">
+  <img class="sprite-coat" src="assets/layer-survivor-coat.png" alt="">
+  <img class="sprite-hair" src="assets/layer-survivor-hair.png" alt="">
+</div>
+<div class="rig-survivor" aria-hidden="true">
+  <div class="scarf"></div>
+  <div class="hair"></div>
+  <div class="head"></div>
+  <div class="coat-core"></div>
+  <div class="coat-tail"></div>
+  <div class="arm left"></div>
+  <div class="arm right"></div>
+  <div class="leg left"></div>
+  <div class="leg right"></div>
+  <div class="rim"></div>
+</div>
+<div class="character-stage layered-survivor" aria-hidden="true">
+  <img class="char-base" src="assets/survivor-character-v2.png" alt="">
+  <img class="char-hair" src="assets/survivor-character-v2.png" alt="">
+  <img class="char-coat" src="assets/survivor-character-v2.png" alt="">
+</div>
+<div class="sky" id="sky">
+  <div class="sun"></div>
+  <div class="cloud c1"></div>
+  <div class="cloud c2"></div>
+  <div class="cloud c3"></div>
+  <div class="cloud c4"></div>
+</div>
+<div class="apocalypse" aria-hidden="true">
+  <div class="dust"></div>
+  <div class="ruins">
+    <div class="building b1"></div>
+    <div class="building b2"></div>
+    <div class="building b3"></div>
+    <div class="building b4"></div>
+    <div class="building b5"></div>
+  </div>
+  <div class="street"></div>
+  <div class="survivor">
+    <div class="hair"></div>
+    <div class="head"></div>
+    <div class="coat"></div>
+    <div class="arm left"></div>
+    <div class="arm right"></div>
+    <div class="leg left"></div>
+    <div class="leg right"></div>
+    <div class="rifle"></div>
+  </div>
+</div>
+
+<div class="wrap">
+  <header>
+    <h1>폐허 위의 기록
+      <small>시간에 따라 변하는 하늘 아래, 생존자의 하루를 남겨요</small>
+    </h1>
+    <button class="bgm-btn" id="bgmBtn">
+      <span class="eq"><span></span><span></span><span></span></span>
+      <span id="bgmLabel">🔊 아포칼립스 BGM 켜기</span>
+    </button>
+  </header>
+
+  <div class="layout">
+    <div class="card">
+      <div class="cal-head">
+        <button class="nav-btn" id="prevBtn">‹</button>
+        <h2 id="calTitle"></h2>
+        <button class="nav-btn" id="nextBtn">›</button>
+      </div>
+      <div class="weekdays">
+        <div>일</div><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div>토</div>
+      </div>
+      <div class="grid" id="grid"></div>
+    </div>
+
+    <div class="card panel" id="panel">
+      <h3 id="panelDate">날짜를 선택해 주세요</h3>
+      <p class="sub" id="panelSub">캘린더에서 날짜를 누르면 일정과 작업물을 관리할 수 있어요.</p>
+
+      <div id="panelBody" style="display:none;">
+        <div class="section-label">📝 일정</div>
+        <div id="eventList"></div>
+        <form class="add-event" id="eventForm">
+          <div class="row">
+            <input type="time" id="evTime">
+            <input type="text" id="evTitle" placeholder="일정 제목" required maxlength="60">
+          </div>
+          <textarea id="evMemo" placeholder="메모 (선택)" maxlength="300"></textarea>
+          <button type="submit" class="primary-btn">일정 추가 ✨</button>
+        </form>
+
+        <div class="section-label">📎 작업물</div>
+        <div id="fileList"></div>
+        <div class="dropzone" id="dropzone">
+          <span class="big">☁️</span>
+          파일을 끌어다 놓거나 클릭해서 업로드
+          <input type="file" id="fileInput" multiple hidden>
+        </div>
+        <p class="hint">일정과 파일은 이 브라우저 안에만 저장돼요(서버 업로드 없음). 같은 브라우저로 다시 열면 그대로 남아 있어요.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============ 실제 시간에 맞춘 하늘 ============ */
+function syncRealTimeSky() {
+  const h = new Date().getHours();
+  let phase = 'day';
+  if (h >= 5 && h < 8) phase = 'dawn';
+  else if (h >= 8 && h < 17) phase = 'day';
+  else if (h >= 17 && h < 20) phase = 'dusk';
+  else phase = 'night';
+  document.body.dataset.time = phase;
+}
+syncRealTimeSky();
+setInterval(syncRealTimeSky, 60 * 1000);
+
+/* ============ 반짝이는 입자 ============ */
+(function () {
+  const sky = document.getElementById('sky');
+  for (let i = 0; i < 72; i++) {
+    const m = document.createElement('div');
+    m.className = 'mote';
+    const s = 1.2 + Math.random() * 3.8;
+    m.style.width = m.style.height = s + 'px';
+    m.style.left = Math.random() * 100 + 'vw';
+    m.style.animationDuration = (16 + Math.random() * 34) + 's';
+    m.style.animationDelay = (-Math.random() * 30) + 's';
+    sky.appendChild(m);
+  }
+})();
+
+/* ============ 데이터 저장 ============ */
+const EV_KEY = 'dreamCalendarEvents';
+function loadEvents() { try { return JSON.parse(localStorage.getItem(EV_KEY)) || {}; } catch (e) { return {}; } }
+function saveEvents(d) { localStorage.setItem(EV_KEY, JSON.stringify(d)); }
+
+let db;
+const dbReady = new Promise((resolve, reject) => {
+  const req = indexedDB.open('dreamCalendarFiles', 1);
+  req.onupgradeneeded = e => {
+    const store = e.target.result.createObjectStore('files', { keyPath: 'id', autoIncrement: true });
+    store.createIndex('byDate', 'dateKey');
+  };
+  req.onsuccess = e => { db = e.target.result; resolve(); };
+  req.onerror = () => reject(req.error);
+});
+function filesForDate(dateKey) {
+  return dbReady.then(() => new Promise(res => {
+    const out = [];
+    const idx = db.transaction('files').objectStore('files').index('byDate');
+    idx.openCursor(IDBKeyRange.only(dateKey)).onsuccess = e => {
+      const c = e.target.result;
+      if (c) { out.push(c.value); c.continue(); } else res(out);
+    };
+  }));
+}
+function addFile(rec) {
+  return dbReady.then(() => new Promise(res => {
+    db.transaction('files', 'readwrite').objectStore('files').add(rec).onsuccess = res;
+  }));
+}
+function deleteFile(id) {
+  return dbReady.then(() => new Promise(res => {
+    db.transaction('files', 'readwrite').objectStore('files').delete(id).onsuccess = res;
+  }));
+}
+function datesWithFiles() {
+  return dbReady.then(() => new Promise(res => {
+    const set = new Set();
+    db.transaction('files').objectStore('files').openCursor().onsuccess = e => {
+      const c = e.target.result;
+      if (c) { set.add(c.value.dateKey); c.continue(); } else res(set);
+    };
+  }));
+}
+
+/* ============ 캘린더 ============ */
+const grid = document.getElementById('grid');
+const calTitle = document.getElementById('calTitle');
+let view = new Date();
+let selectedKey = null;
+let fileDateCache = new Set();
+
+const fmtKey = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+
+async function renderCalendar() {
+  fileDateCache = await datesWithFiles();
+  const events = loadEvents();
+  const y = view.getFullYear(), m = view.getMonth();
+  calTitle.textContent = y + '년 ' + (m + 1) + '월';
+  grid.innerHTML = '';
+  const first = new Date(y, m, 1).getDay();
+  const days = new Date(y, m + 1, 0).getDate();
+  const todayKey = fmtKey(new Date());
+
+  for (let i = 0; i < first; i++) {
+    const b = document.createElement('div');
+    b.className = 'day blank';
+    grid.appendChild(b);
+  }
+  for (let d = 1; d <= days; d++) {
+    const date = new Date(y, m, d);
+    const key = fmtKey(date);
+    const cell = document.createElement('div');
+    cell.className = 'day';
+    const dow = date.getDay();
+    if (dow === 0) cell.classList.add('sun');
+    if (dow === 6) cell.classList.add('sat');
+    if (key === todayKey) cell.classList.add('today');
+    if (key === selectedKey) cell.classList.add('selected');
+
+    const num = document.createElement('div');
+    num.className = 'num';
+    num.textContent = d;
+    cell.appendChild(num);
+
+    const marks = document.createElement('div');
+    marks.className = 'marks';
+    const evCount = (events[key] || []).length;
+    for (let i = 0; i < Math.min(evCount, 3); i++) {
+      const dot = document.createElement('span');
+      dot.className = 'dot';
+      marks.appendChild(dot);
+    }
+    if (fileDateCache.has(key)) {
+      const clip = document.createElement('span');
+      clip.className = 'clip';
+      clip.textContent = '📎';
+      marks.appendChild(clip);
+    }
+    cell.appendChild(marks);
+
+    cell.addEventListener('click', () => selectDate(key));
+    grid.appendChild(cell);
+  }
+}
+
+document.getElementById('prevBtn').onclick = () => { view.setMonth(view.getMonth() - 1); renderCalendar(); };
+document.getElementById('nextBtn').onclick = () => { view.setMonth(view.getMonth() + 1); renderCalendar(); };
+
+/* ============ 날짜 패널 ============ */
+const panelDate = document.getElementById('panelDate');
+const panelSub = document.getElementById('panelSub');
+const panelBody = document.getElementById('panelBody');
+const eventList = document.getElementById('eventList');
+const fileList = document.getElementById('fileList');
+
+function selectDate(key) {
+  selectedKey = key;
+  const [y, m, d] = key.split('-').map(Number);
+  const date = new Date(y, m - 1, d);
+  const dows = ['일', '월', '화', '수', '목', '금', '토'];
+  panelDate.textContent = y + '년 ' + m + '월 ' + d + '일 (' + dows[date.getDay()] + ')';
+  panelSub.textContent = '이 날의 일정과 작업물이에요.';
+  panelBody.style.display = 'block';
+  renderCalendar();
+  renderEvents();
+  renderFiles();
+}
+
+function renderEvents() {
+  const events = loadEvents();
+  const list = (events[selectedKey] || []).slice().sort((a, b) => (a.time || '99') < (b.time || '99') ? -1 : 1);
+  eventList.innerHTML = '';
+  if (!list.length) {
+    eventList.innerHTML = '<p class="empty">아직 일정이 없어요. 아래에서 추가해 보세요 🌙</p>';
+    return;
+  }
+  for (const ev of list) {
+    const item = document.createElement('div');
+    item.className = 'event-item';
+    const time = document.createElement('span');
+    time.className = 'time';
+    time.textContent = ev.time || '하루 종일';
+    const body = document.createElement('div');
+    body.className = 'body';
+    const title = document.createElement('div');
+    title.className = 'title';
+    title.textContent = ev.title;
+    body.appendChild(title);
+    if (ev.memo) {
+      const memo = document.createElement('div');
+      memo.className = 'memo';
+      memo.textContent = ev.memo;
+      body.appendChild(memo);
+    }
+    const x = document.createElement('button');
+    x.className = 'x-btn';
+    x.textContent = '✕';
+    x.title = '삭제';
+    x.onclick = () => {
+      const all = loadEvents();
+      all[selectedKey] = (all[selectedKey] || []).filter(e2 => e2.id !== ev.id);
+      if (!all[selectedKey].length) delete all[selectedKey];
+      saveEvents(all);
+      renderEvents();
+      renderCalendar();
+      toast('일정을 지웠어요');
+    };
+    item.append(time, body, x);
+    eventList.appendChild(item);
+  }
+}
+
+document.getElementById('eventForm').addEventListener('submit', e => {
+  e.preventDefault();
+  if (!selectedKey) return;
+  const title = document.getElementById('evTitle').value.trim();
+  if (!title) return;
+  const all = loadEvents();
+  (all[selectedKey] = all[selectedKey] || []).push({
+    id: Date.now() + '' + Math.floor(Math.random() * 1e4),
+    time: document.getElementById('evTime').value,
+    title,
+    memo: document.getElementById('evMemo').value.trim()
+  });
+  saveEvents(all);
+  e.target.reset();
+  renderEvents();
+  renderCalendar();
+  toast('일정이 추가됐어요 ✨');
+});
+
+/* ============ 파일 업로드 ============ */
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+const MAX_SIZE = 25 * 1024 * 1024;
+
+dropzone.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', () => { handleFiles(fileInput.files); fileInput.value = ''; });
+['dragover', 'dragenter'].forEach(t => dropzone.addEventListener(t, e => { e.preventDefault(); dropzone.classList.add('over'); }));
+['dragleave', 'drop'].forEach(t => dropzone.addEventListener(t, e => { e.preventDefault(); dropzone.classList.remove('over'); }));
+dropzone.addEventListener('drop', e => handleFiles(e.dataTransfer.files));
+
+async function handleFiles(files) {
+  if (!selectedKey) return;
+  for (const f of files) {
+    if (f.size > MAX_SIZE) { toast('"' + f.name + '" 은(는) 25MB를 넘어 건너뛰었어요'); continue; }
+    await addFile({ dateKey: selectedKey, name: f.name, type: f.type, size: f.size, blob: f, added: Date.now() });
+  }
+  renderFiles();
+  renderCalendar();
+  if (files.length) toast('작업물이 올라갔어요 ☁️');
+}
+
+function fmtSize(n) {
+  if (n < 1024) return n + ' B';
+  if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+  return (n / 1048576).toFixed(1) + ' MB';
+}
+function iconFor(type, name) {
+  if (type.startsWith('image/')) return '🖼️';
+  if (type.startsWith('audio/')) return '🎧';
+  if (type.startsWith('video/')) return '🎬';
+  if (/\.(pdf)$/i.test(name)) return '📕';
+  if (/\.(zip|rar|7z)$/i.test(name)) return '🗜️';
+  if (/\.(doc|docx|hwp|txt|md)$/i.test(name)) return '📄';
+  if (/\.(xls|xlsx|csv)$/i.test(name)) return '📊';
+  if (/\.(ppt|pptx)$/i.test(name)) return '📑';
+  return '📦';
+}
+
+async function renderFiles() {
+  const files = await filesForDate(selectedKey);
+  fileList.innerHTML = '';
+  if (!files.length) {
+    fileList.innerHTML = '<p class="empty">아직 올린 작업물이 없어요.</p>';
+    return;
+  }
+  for (const f of files.sort((a, b) => b.added - a.added)) {
+    const item = document.createElement('div');
+    item.className = 'file-item';
+    const thumb = document.createElement('div');
+    thumb.className = 'thumb';
+    if (f.type.startsWith('image/')) {
+      const img = document.createElement('img');
+      img.src = URL.createObjectURL(f.blob);
+      thumb.appendChild(img);
+    } else {
+      thumb.textContent = iconFor(f.type, f.name);
+    }
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    meta.innerHTML = '<div class="name"></div><div class="size">' + fmtSize(f.size) + '</div>';
+    meta.querySelector('.name').textContent = f.name;
+    const dl = document.createElement('button');
+    dl.className = 'dl-btn';
+    dl.textContent = '받기';
+    dl.onclick = () => {
+      const url = URL.createObjectURL(f.blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = f.name; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    };
+    const x = document.createElement('button');
+    x.className = 'x-btn';
+    x.textContent = '✕';
+    x.title = '삭제';
+    x.onclick = async () => { await deleteFile(f.id); renderFiles(); renderCalendar(); toast('작업물을 지웠어요'); };
+    item.append(thumb, meta, dl, x);
+    fileList.appendChild(item);
+  }
+}
+
+/* ============ 토스트 ============ */
+let toastTimer;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+/* ============ 황무지 BGM (Web Audio 생성 — 저작권 걱정 없음) ============ */
+const bgm = (() => {
+  let ctx, master, compressor, reverbSend, playing = false;
+  let drones = [], lfos = [], timers = [], noiseSources = [];
+
+  function setup() {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+
+    master = ctx.createGain();
+    master.gain.value = 0;
+
+    compressor = ctx.createDynamicsCompressor();
+    compressor.threshold.value = -18;
+    compressor.knee.value = 24;
+    compressor.ratio.value = 4.5;
+    compressor.attack.value = 0.006;
+    compressor.release.value = 0.35;
+
+    const lowShelf = ctx.createBiquadFilter();
+    lowShelf.type = 'lowshelf';
+    lowShelf.frequency.value = 130;
+    lowShelf.gain.value = 5.5;
+
+    const airCut = ctx.createBiquadFilter();
+    airCut.type = 'lowpass';
+    airCut.frequency.value = 4200;
+    airCut.Q.value = 0.5;
+
+    const delay = ctx.createDelay(3.2);
+    delay.delayTime.value = 0.74;
+    const fb = ctx.createGain();
+    fb.gain.value = 0.48;
+    const wet = ctx.createGain();
+    wet.gain.value = 0.34;
+    const dark = ctx.createBiquadFilter();
+    dark.type = 'lowpass';
+    dark.frequency.value = 1350;
+    delay.connect(fb); fb.connect(dark); dark.connect(delay);
+    delay.connect(wet); wet.connect(master);
+    reverbSend = delay;
+
+    master.connect(lowShelf);
+    lowShelf.connect(airCut);
+    airCut.connect(compressor);
+    compressor.connect(ctx.destination);
+  }
+
+  function makeNoiseBuffer(seconds = 2) {
+    const buffer = ctx.createBuffer(1, ctx.sampleRate * seconds, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    return buffer;
+  }
+
+  function startWastelandWind() {
+    const src = ctx.createBufferSource();
+    src.buffer = makeNoiseBuffer(3);
+    src.loop = true;
+
+    const band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.frequency.value = 520;
+    band.Q.value = 0.45;
+
+    const low = ctx.createBiquadFilter();
+    low.type = 'lowpass';
+    low.frequency.value = 2100;
+
+    const gain = ctx.createGain();
+    gain.gain.value = 0.16;
+
+    const lfo = ctx.createOscillator();
+    lfo.type = 'sine';
+    lfo.frequency.value = 0.045;
+    const lfoGain = ctx.createGain();
+    lfoGain.gain.value = 0.08;
+    lfo.connect(lfoGain); lfoGain.connect(gain.gain);
+
+    src.connect(band); band.connect(low); low.connect(gain); gain.connect(master);
+    src.start(); lfo.start();
+    noiseSources.push(src); lfos.push(lfo);
+  }
+
+  function startDrones() {
+    const freqs = [32.7, 41.2, 55, 73.4, 98];
+    freqs.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      osc.type = i % 2 ? 'sawtooth' : 'triangle';
+      osc.frequency.value = freq;
+      osc.detune.value = [-8, 5, -3, 11, 0][i];
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 240 + i * 90;
+      filter.Q.value = 1.2;
+
+      const gain = ctx.createGain();
+      gain.gain.value = i < 2 ? 0.085 : 0.045;
+
+      const lfo = ctx.createOscillator();
+      lfo.type = 'sine';
+      lfo.frequency.value = 0.025 + i * 0.01;
+      const lfoGain = ctx.createGain();
+      lfoGain.gain.value = 55 + i * 14;
+      lfo.connect(lfoGain); lfoGain.connect(filter.frequency);
+
+      osc.connect(filter); filter.connect(gain); gain.connect(master); gain.connect(reverbSend);
+      osc.start(); lfo.start();
+      drones.push(osc); lfos.push(lfo);
+    });
+  }
+
+  function subPulse() {
+    if (!playing) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(58, now);
+    osc.frequency.exponentialRampToValueAtTime(31, now + 0.42);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.68, now + 0.018);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.2);
+
+    osc.connect(gain); gain.connect(master);
+    osc.start(now); osc.stop(now + 1.25);
+    timers.push(setTimeout(subPulse, 1450 + Math.random() * 900));
+  }
+
+  function metalHit() {
+    if (!playing) return;
+    const now = ctx.currentTime;
+    const carrier = ctx.createOscillator();
+    carrier.type = 'square';
+    carrier.frequency.value = 170 + Math.random() * 280;
+
+    const ring = ctx.createBiquadFilter();
+    ring.type = 'bandpass';
+    ring.frequency.value = 680 + Math.random() * 1200;
+    ring.Q.value = 7 + Math.random() * 8;
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.16 + Math.random() * 0.12, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.8);
+
+    carrier.connect(ring); ring.connect(gain); gain.connect(master); gain.connect(reverbSend);
+    carrier.start(now); carrier.stop(now + 2.9);
+    timers.push(setTimeout(metalHit, 3600 + Math.random() * 5800));
+  }
+
+  function sirenSwell() {
+    if (!playing) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(392, now);
+    osc.frequency.linearRampToValueAtTime(523, now + 2.4);
+    osc.frequency.linearRampToValueAtTime(330, now + 5.8);
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 720;
+    filter.Q.value = 3.2;
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.055, now + 1.1);
+    gain.gain.linearRampToValueAtTime(0.0001, now + 6.4);
+
+    osc.connect(filter); filter.connect(gain); gain.connect(reverbSend); gain.connect(master);
+    osc.start(now); osc.stop(now + 6.6);
+    timers.push(setTimeout(sirenSwell, 12000 + Math.random() * 11000));
+  }
+
+  function impactCrackle() {
+    if (!playing) return;
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = makeNoiseBuffer(0.7);
+
+    const high = ctx.createBiquadFilter();
+    high.type = 'highpass';
+    high.frequency.value = 1100;
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.14, now + 0.018);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
+
+    src.connect(high); high.connect(gain); gain.connect(master); gain.connect(reverbSend);
+    src.start(now); src.stop(now + 0.7);
+    timers.push(setTimeout(impactCrackle, 5200 + Math.random() * 8200));
+  }
+
+  function clearAll() {
+    timers.forEach(t => { clearTimeout(t); clearInterval(t); });
+    timers = [];
+    [...drones, ...lfos, ...noiseSources].forEach(node => {
+      try { node.stop(); } catch (e) {}
+    });
+    drones = []; lfos = []; noiseSources = [];
+  }
+
+  return {
+    toggle() {
+      if (!ctx) setup();
+      if (ctx.state === 'suspended') ctx.resume();
+      if (!playing) {
+        playing = true;
+        startWastelandWind();
+        startDrones();
+        subPulse();
+        metalHit();
+        sirenSwell();
+        impactCrackle();
+        master.gain.cancelScheduledValues(ctx.currentTime);
+        master.gain.setTargetAtTime(0.92, ctx.currentTime, 1.6);
+      } else {
+        playing = false;
+        master.gain.cancelScheduledValues(ctx.currentTime);
+        master.gain.setTargetAtTime(0, ctx.currentTime, 0.9);
+        setTimeout(clearAll, 1200);
+      }
+      return playing;
+    }
+  };
+})();
+const bgmBtn = document.getElementById('bgmBtn');
+bgmBtn.addEventListener('click', () => {
+  const on = bgm.toggle();
+  bgmBtn.classList.toggle('playing', on);
+  document.getElementById('bgmLabel').textContent = on ? '🔊 BGM 끄기' : '🔊 아포칼립스 BGM 켜기';
+});
+
+
+/* ============ 마우스 패럴랙스 ============ */
+(function () {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  const root = document.documentElement;
+  let targetX = 0, targetY = 0;
+  let currentX = 0, currentY = 0;
+  let active = false;
+
+  const layerDepth = [
+    ['--parallax-bg-x', -10, '--parallax-bg-y', -6],
+    ['--parallax-aurora-x', -16, '--parallax-aurora-y', -9],
+    ['--parallax-fog-x', 22, '--parallax-fog-y', 12],
+    ['--parallax-light-x', 14, '--parallax-light-y', 8],
+    ['--parallax-shadow-x', 18, '--parallax-shadow-y', 6],
+    ['--parallax-sprite-x', 28, '--parallax-sprite-y', 14],
+    ['--parallax-body-x', 10, '--parallax-body-y', 5],
+    ['--parallax-hair-x', 20, '--parallax-hair-y', 8],
+    ['--parallax-coat-x', 16, '--parallax-coat-y', 7]
+  ];
+
+  function setLayerVars(x, y) {
+    for (const [xVar, xDepth, yVar, yDepth] of layerDepth) {
+      root.style.setProperty(xVar, (x * xDepth).toFixed(2) + 'px');
+      root.style.setProperty(yVar, (y * yDepth).toFixed(2) + 'px');
+    }
+  }
+
+  function updateTarget(clientX, clientY) {
+    const w = Math.max(window.innerWidth, 1);
+    const h = Math.max(window.innerHeight, 1);
+    targetX = ((clientX / w) - 0.5) * 2;
+    targetY = ((clientY / h) - 0.5) * 2;
+    active = true;
+  }
+
+  function tick() {
+    const ease = active ? 0.085 : 0.045;
+    currentX += (targetX - currentX) * ease;
+    currentY += (targetY - currentY) * ease;
+    setLayerVars(currentX, currentY);
+    requestAnimationFrame(tick);
+  }
+
+  window.addEventListener('pointermove', e => {
+    if (e.pointerType && e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
+    updateTarget(e.clientX, e.clientY);
+  }, { passive: true });
+
+  window.addEventListener('pointerleave', () => {
+    targetX = 0;
+    targetY = 0;
+    active = false;
+  }, { passive: true });
+
+  window.addEventListener('blur', () => {
+    targetX = 0;
+    targetY = 0;
+    active = false;
+  });
+
+  tick();
+})();
+
+/* ============ 세부 캐릭터 패럴랙스 ============ */
+(function () {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const root = document.documentElement;
+  let tx = 0, ty = 0, cx = 0, cy = 0;
+  const layers = [
+    ['--lol-root-x', 22, '--lol-root-y', 10],
+    ['--lol-shadow-x', 10, '--lol-shadow-y', 3],
+    ['--lol-body-x', 1.3, '--lol-body-y', .42],
+    ['--lol-head-x', 3.2, '--lol-head-y', .9],
+    ['--lol-hair-x', 7.5, '--lol-hair-y', 1.9],
+    ['--lol-coat-x', 2.2, '--lol-coat-y', .75],
+    ['--lol-tail-x', 8.6, '--lol-tail-y', 2.1],
+    ['--lol-arm-l-x', 2.0, '--lol-arm-l-y', .7],
+    ['--lol-arm-r-x', 2.25, '--lol-arm-r-y', .75],
+    ['--lol-hand-l-x', 3.1, '--lol-hand-l-y', .95],
+    ['--lol-hand-r-x', 3.35, '--lol-hand-r-y', 1.0],
+    ['--lol-leg-l-x', .8, '--lol-leg-l-y', .28],
+    ['--lol-leg-r-x', .9, '--lol-leg-r-y', .3],
+    ['--lol-boot-l-x', .42, '--lol-boot-l-y', .14],
+    ['--lol-boot-r-x', .48, '--lol-boot-r-y', .16]
+  ];
+  function setVars(x, y) {
+    layers.forEach(([xVar, xd, yVar, yd]) => {
+      root.style.setProperty(xVar, (x * xd).toFixed(2) + 'px');
+      root.style.setProperty(yVar, (y * yd).toFixed(2) + 'px');
+    });
+  }
+  function update(clientX, clientY) {
+    tx = Math.max(-1, Math.min(1, (clientX / Math.max(innerWidth, 1) - .5) * 2));
+    ty = Math.max(-1, Math.min(1, (clientY / Math.max(innerHeight, 1) - .5) * 2));
+  }
+  function tick() {
+    cx += (tx - cx) * .045;
+    cy += (ty - cy) * .045;
+    setVars(cx, cy);
+    requestAnimationFrame(tick);
+  }
+  window.addEventListener('pointermove', e => update(e.clientX, e.clientY), { passive: true });
+  window.addEventListener('mousemove', e => update(e.clientX, e.clientY), { passive: true });
+  window.addEventListener('pointerleave', () => { tx = 0; ty = 0; }, { passive: true });
+  tick();
+})();
+/* ============ 시작 ============ */
+renderCalendar();
+selectDate(fmtKey(new Date()));
+</script>
+</body>
+</html>
